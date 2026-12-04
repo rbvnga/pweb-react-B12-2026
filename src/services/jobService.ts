@@ -222,19 +222,68 @@ export async function fetchJobListings(
   signal?: AbortSignal
 ): Promise<JobListing[]> {
   if (source === "api") {
-    const response = await fetch(REMOTIVE_API_URL, {
-      signal,
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
       throw new Error(
-        `Gagal memuat lowongan dari Remotive API (HTTP ${response.status}).`
+        "Koneksi internet terputus (Offline). Gagal memuat lowongan dari Remotive API."
       );
     }
 
-    const json: unknown = await response.json();
-    return parseJobsPayload(json);
+    const requestController = new AbortController();
+    let timedOut = false;
+
+    const handleParentAbort = () => {
+      requestController.abort();
+    };
+
+    if (signal) {
+      if (signal.aborted) {
+        throw new DOMException("Request dibatalkan.", "AbortError");
+      }
+      signal.addEventListener("abort", handleParentAbort, { once: true });
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      requestController.abort();
+    }, 10000);
+
+    try {
+      const response = await fetch(REMOTIVE_API_URL, {
+        signal: requestController.signal,
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          `Gagal memuat lowongan dari Remotive API (HTTP ${response.status}).`
+        );
+      }
+
+      const json: unknown = await response.json();
+      return parseJobsPayload(json);
+    } catch (err) {
+      if (signal?.aborted) {
+        throw new DOMException("Request dibatalkan.", "AbortError");
+      }
+      if (timedOut) {
+        throw new Error(
+          "Waktu koneksi ke Remotive API habis. Periksa koneksi internet Anda atau gunakan Fallback Lokal.",
+          { cause: err }
+        );
+      }
+      if (err instanceof Error && err.message.startsWith("Gagal memuat")) {
+        throw err;
+      }
+      throw new Error(
+        "Gagal terhubung ke Remotive API (Offline atau gangguan jaringan). Silakan Coba Lagi atau gunakan Fallback Lokal.",
+        { cause: err }
+      );
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (signal) {
+        signal.removeEventListener("abort", handleParentAbort);
+      }
+    }
   }
 
   // Sumber: Fallback Lokal (/magang-fallback.json)
@@ -246,7 +295,10 @@ export async function fetchJobListings(
     const json: unknown = await response.json();
     return parseJobsPayload(json);
   } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
+    if (
+      signal?.aborted ||
+      (err instanceof DOMException && err.name === "AbortError")
+    ) {
       throw err;
     }
     // Jika browser sedang diset ke DevTools Offline penuh saat menekan tombol Fallback Lokal,

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { JobDataSource } from "../types";
 
 interface SkillProfileProps {
@@ -17,9 +17,25 @@ export default function SkillProfile({
   dataSource,
   onChangeDataSource,
   onRefreshJobs,
-}: SkillProfileProps) {
+}: SkillProfileProps) {    // form tambah skill Kapten
   const [skillInput, setSkillInput] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -66,7 +82,7 @@ export default function SkillProfile({
 
         {errorMsg && <p className="field-error-text">{errorMsg}</p>}
 
-        {skills.length === 0 ? (
+        {skills.length === 0 ? (                 // Render hint when no skills are present
           <p className="empty-skill-hint">
             Belum ada skill. Tambahkan minimal 1 skill untuk melihat kecocokan.
           </p>
@@ -125,6 +141,16 @@ export default function SkillProfile({
           />
           <span>Dataset Magang ID (Lokal)</span>
         </label>
+
+        <p
+          className={
+            isOnline
+              ? "network-status-text online"
+              : "network-status-text offline"
+          }
+        >
+          ● Status Jaringan: {isOnline ? "Online" : "Offline"}
+        </p>
       </div>
     </aside>
   );

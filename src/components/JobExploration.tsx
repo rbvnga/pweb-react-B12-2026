@@ -46,15 +46,21 @@ export default function JobExploration({
 
       try {
         const result = await fetchJobListings(dataSource, controller.signal);
-        setJobs(result);
+        if (!controller.signal.aborted) {
+          setJobs(result);
+        }
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") {
+        if (
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) {
           return;
         }
         const message =
-          err instanceof Error
+          err instanceof Error && err.message.trim()
             ? err.message
             : "Gagal terhubung ke server lowongan.";
+        setJobs([]);
         setErrorMessage(message);
       } finally {
         if (!controller.signal.aborted) {

@@ -260,6 +260,20 @@
   cursor: pointer;
 }
 
+.network-status-text {
+  margin: 10px 0 0 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.network-status-text.online {
+  color: #15803d;
+}
+
+.network-status-text.offline {
+  color: #dc2626;
+}
+
 /* Catalog Panel */
 .catalog-panel {
   background-color: #ffffff;
